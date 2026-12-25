@@ -1406,11 +1406,11 @@ function sample3DTextPoints(count, rand) {
    🌌 3D 粒子云几何生成器（6 种震撼形态无缝融合：树/银河/雪花/星/爱心/告白字）
    ============================================================================ */
 function buildParticleUniverse() {
-  // 全端启用高清 Retina 透明 WebGL 粒子引擎（彻底去掉 mix-blend-mode，安卓/苹果/电脑均满血高清！）
-  const N_GALAXY_BASE = IS_MOBILE_EDITION ? 13000 : 22000;
-  const N_HERO        = IS_MOBILE_EDITION ? 11000 : 14000;
+  // 电脑端：45,000 透明 WebGL 粒子；手机端：8,600 颗超清 Retina 钻石星芒 2D 精灵（零 WebGL 卡死 + 画质直追电脑！）
+  const N_GALAXY_BASE = IS_MOBILE_EDITION ? 3800 : 22000;
+  const N_HERO        = IS_MOBILE_EDITION ? 3600 : 14000;
   const N_MAIN        = N_GALAXY_BASE + N_HERO;
-  const N_GROUND      = IS_MOBILE_EDITION ? 4500  : 9000;
+  const N_GROUND      = IS_MOBILE_EDITION ? 1200 : 9000;
   const TOTAL         = N_MAIN + N_GROUND;
 
   const aTree   = new Float32Array(TOTAL * 3);
@@ -1611,17 +1611,16 @@ class ParticleRenderer {
 
     if (!force2D) {
       try {
-        // 关键：alpha: true + premultipliedAlpha: true（原生透明背景，彻底告别安卓 mix-blend-mode 黑屏！）
         const opts = { alpha: true, premultipliedAlpha: true, antialias: true, depth: false, stencil: false, powerPreference: "high-performance" };
         this.gl = canvas.getContext("webgl", opts) || canvas.getContext("experimental-webgl", opts);
-      } catch (e) { this.gl = null; }
-      if (this.gl && this._initGL()) {
-        this.useGL = true;
-        canvas.addEventListener("webglcontextlost", (e) => {
-          e.preventDefault();
-          this.useGL = false;
-        }, false);
-      }
+        if (this.gl && this._initGL()) {
+          this.useGL = true;
+          canvas.addEventListener("webglcontextlost", (e) => {
+            e.preventDefault();
+            this.useGL = false;
+          }, false);
+        }
+      } catch (e) { this.gl = null; this.useGL = false; }
     }
     if (!this.useGL) {
       this.ctx2d = canvas.getContext("2d");
@@ -1629,21 +1628,30 @@ class ParticleRenderer {
     }
   }
 
+  // 64x64 超清 Retina 钻石针尖星芒精灵（告别旧版模糊大圆点，极细十字芒 + 锐利星核！）
   _makeSprite(r, g, b, withCross = false) {
-    const sz = 36, half = sz / 2;
+    const sz = 64, half = sz / 2;
     const c = document.createElement("canvas"); c.width = sz; c.height = sz;
     const ctx = c.getContext("2d");
     const R = Math.round(r * 255), G = Math.round(g * 255), B = Math.round(b * 255);
-    const grad = ctx.createRadialGradient(half, half, 0.5, half, half, half);
-    grad.addColorStop(0.00, "rgba(255,253,248,1.0)");
-    grad.addColorStop(0.22, `rgba(${R},${G},${B},0.92)`);
-    grad.addColorStop(0.55, `rgba(${R},${G},${B},0.34)`);
+    const grad = ctx.createRadialGradient(half, half, 0.4, half, half, half);
+    grad.addColorStop(0.00, "rgba(255,254,250,1.0)");
+    grad.addColorStop(0.14, `rgba(${R},${G},${B},0.96)`);
+    grad.addColorStop(0.32, `rgba(${R},${G},${B},0.34)`);
+    grad.addColorStop(0.62, `rgba(${R},${G},${B},0.06)`);
     grad.addColorStop(1.00, `rgba(${R},${G},${B},0.0)`);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, sz, sz);
     if (withCross) {
-      ctx.fillStyle = `rgba(255,252,245,0.55)`;
-      ctx.fillRect(half - 12, half - 0.7, 24, 1.4);
-      ctx.fillRect(half - 0.7, half - 12, 1.4, 24);
+      const cgH = ctx.createLinearGradient(4, half, sz - 4, half);
+      cgH.addColorStop(0, "rgba(255,252,245,0)");
+      cgH.addColorStop(0.5, "rgba(255,253,246,0.78)");
+      cgH.addColorStop(1, "rgba(255,252,245,0)");
+      ctx.fillStyle = cgH; ctx.fillRect(4, half - 0.85, sz - 8, 1.7);
+      const cgV = ctx.createLinearGradient(half, 4, half, sz - 4);
+      cgV.addColorStop(0, "rgba(255,252,245,0)");
+      cgV.addColorStop(0.5, "rgba(255,253,246,0.78)");
+      cgV.addColorStop(1, "rgba(255,252,245,0)");
+      ctx.fillStyle = cgV; ctx.fillRect(half - 0.85, 4, 1.7, sz - 8);
     }
     return c;
   }
@@ -1904,7 +1912,7 @@ class ParticleRenderer {
     const beat = 1.0 + 0.055 * Math.pow(Math.max(0, Math.sin(st.time * 3.1)), 5);
     const cxGal = Math.cos(0.44), sxGal = Math.sin(0.44);
     const czGal = Math.cos(-0.25), szGal = Math.sin(-0.25);
-    const step = u.TOTAL > 12000 ? 6 : 1;
+    const step = u.TOTAL > 12000 ? 4 : 1;
 
     for (let i = 0; i < u.TOTAL; i += step) {
       const i3 = i * 3, i4 = i * 4, i2 = i * 2;
@@ -1998,9 +2006,10 @@ class ParticleRenderer {
       const sy = (0.5 - cy / cw * 0.5) * H;
       if (sx < -24 || sx > W + 24 || sy < -24 || sy > H + 24) continue;
 
-      let r = baseSz * (3.6 / cw);
-      if (role > 0.5 && wTx > 0.45) r *= 0.62;
-      r = clamp(r, 1.8, 22.0);
+      let r = baseSz * (2.65 / cw);
+      if (role > 0.5 && wTx > 0.45) r *= 0.54;
+      else if (seed > 0.86) r *= 1.35; // 精选钻石主星闪耀十字星芒
+      r = clamp(r, 1.6, 15.5);
       ctx.globalAlpha = clamp(alpha, 0.08, 1.0);
       ctx.drawImage(this.sprites[sprIdx], sx - r, sy - r, r * 2, r * 2);
     }
@@ -2779,26 +2788,26 @@ function downloadVoucherPNG(coupon) {
   const giftLayerEl  = document.getElementById("gift-layer");
   const whisperLayerEl = document.getElementById("whisper-layer");
 
-  // 全端优先高清透明 WebGL（无 mix-blend-mode，彻底防安卓黑屏），WebGL 不可用时自动无缝回退 2D 精灵引擎
+  // 手机版使用超清 Retina 单画布 2D 星芒引擎（8,600 颗 64px 锐利星点，100% 杜绝安卓 WebGL 卡死与黑屏！）
+  // 电脑版使用 45,000 颗透明 WebGL GPU 粒子引擎
+  const SINGLE_CANVAS_2D = IS_MOBILE_EDITION;
+  if (SINGLE_CANVAS_2D) {
+    glCanvas.style.display = "none";
+    fxCanvas.style.display = "none";
+  }
+
   const music    = new ChristmasMusicEngine();
   const universe = buildParticleUniverse();
   const world    = new AtmosphericWorld(bgCanvas);
-  const glRender = new ParticleRenderer(glCanvas, universe, false);
-  const SINGLE_CANVAS_2D = !glRender.useGL;
-  if (SINGLE_CANVAS_2D) {
-    glCanvas.style.display = "none";
-    glRender.canvas = bgCanvas;
-    glRender.ctx2d = bgCanvas.getContext("2d");
-    glRender.sharedCanvas = true;
-  }
-  const fx = new ForegroundFX(fxCanvas, music, false);
+  const glRender = new ParticleRenderer(SINGLE_CANVAS_2D ? bgCanvas : glCanvas, universe, SINGLE_CANVAS_2D);
+  const fx       = new ForegroundFX(SINGLE_CANVAS_2D ? bgCanvas : fxCanvas, music, SINGLE_CANVAS_2D);
 
   let width = window.innerWidth, height = window.innerHeight;
-  let dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE_EDITION ? 2.5 : 2.0);
+  let dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE_EDITION ? 2.25 : 2.0);
 
   function handleResize() {
     width = window.innerWidth; height = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE_EDITION ? 2.5 : 2.0);
+    dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE_EDITION ? 2.25 : 2.0);
     world.resize(width, height, dpr); glRender.resize(width, height, dpr); fx.resize(width, height, dpr);
   }
   handleResize();
@@ -3089,11 +3098,12 @@ function downloadVoucherPNG(coupon) {
   function startExperience() {
     if (started) return;
     started = true; cycleT = 0; firedBursts.clear(); ignitionFired = false;
-    music.init();
+    // 优先立刻隐藏开场幕布，绝不让音频或任何异常阻塞进入！
     document.getElementById("intro-overlay").classList.add("hidden");
     document.getElementById("top-badge").classList.add("visible");
     document.getElementById("corner-actions").classList.add("visible");
     dockEl.classList.add("visible"); wakeDock(); setSubtitle("gather");
+    try { music.init(); } catch (e) {}
   }
   const btnStart = document.getElementById("btn-start");
   btnStart.addEventListener("click", startExperience);
@@ -3212,10 +3222,10 @@ function downloadVoucherPNG(coupon) {
     const ox = (outW - dw) * 0.5, oy = (outH - dh) * 0.5;
 
     tctx.drawImage(bgCanvas, ox, oy, dw, dh);
-    if (!SINGLE_CANVAS_2D && glRender.useGL) {
-      tctx.drawImage(glCanvas, ox, oy, dw, dh);
+    if (!SINGLE_CANVAS_2D) {
+      if (glRender.useGL) tctx.drawImage(glCanvas, ox, oy, dw, dh);
+      tctx.drawImage(fxCanvas, ox, oy, dw, dh);
     }
-    tctx.drawImage(fxCanvas, ox, oy, dw, dh);
 
     if (includePhotos && photoGallery.lastRenderStates.length) {
       const sx = dw / Math.max(width, 1), sy = dh / Math.max(height, 1);
